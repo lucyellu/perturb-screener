@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>perturb-screener · extract</title>
+<style>
+  :root{
+    --bg:#0b0f15; --panel:#121924; --panel2:#0e141d; --line:#1e2836; --soft:#161f2b;
+    --ink:#e7edf4; --muted:#8a97a8; --faint:#556072;
+    --up:#f0a24b; --down:#38c2c9; --self:#ff5ea8; --accent:#6ea8fe; --ok:#46c98b; --warn:#f0a24b;
+    --mono:ui-monospace,"Cascadia Code","SF Mono",Menlo,Consolas,monospace;
+    --sans:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.5;
+       -webkit-font-smoothing:antialiased}
+  a{color:var(--accent)}
+  .top{padding:18px 26px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;
+       gap:18px;flex-wrap:wrap;background:linear-gradient(180deg,var(--panel),transparent)}
+  .top h1{margin:0;font-size:17px;letter-spacing:-.01em;font-weight:640}
+  .top h1 span{color:var(--accent);font-family:var(--mono);font-size:13px}
+  .sumline{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);font-family:var(--mono)}
+  .sumline b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;padding:20px 26px;align-items:start}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .card h2{margin:0;padding:13px 16px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+           color:var(--muted);border-bottom:1px solid var(--soft);font-family:var(--mono)}
+  .body{padding:16px}
+  .examples{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+  .ex{font-family:var(--mono);font-size:12px;padding:5px 10px;border-radius:7px;cursor:pointer;
+      background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+  .ex:hover{color:var(--ink);border-color:var(--faint)}
+  .ex.on{color:var(--ink);border-color:var(--accent);background:rgba(110,168,254,.12)}
+  .row{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+  input[type=text],select{background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+      border-radius:8px;padding:7px 10px;font-family:var(--mono);font-size:13px}
+  input[type=text]{flex:1;min-width:120px}
+  .canvas-holder{position:relative}
+  canvas{display:block;width:100%;height:auto;cursor:crosshair;border-radius:8px;background:var(--panel2)}
+  .tip{position:absolute;pointer-events:none;opacity:0;transform:translate(-50%,-120%);background:var(--ink);
+       color:var(--bg);font-family:var(--mono);font-size:11px;padding:5px 8px;border-radius:6px;white-space:nowrap;z-index:5}
+  .readout{display:flex;gap:14px;margin-top:10px;font-family:var(--mono);font-size:12px;color:var(--muted);flex-wrap:wrap}
+  .readout b{color:var(--ink)}
+  .pill{padding:2px 8px;border-radius:20px;font-size:11px;border:1px solid var(--line)}
+  .pill.ok{color:var(--ok);border-color:var(--ok)} .pill.no{color:var(--warn);border-color:var(--warn)}
+  .annot{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+  .annot .a{font-size:11px;font-family:var(--mono);padding:3px 9px;border-radius:20px;border:1px solid var(--line)}
+  .annot .a.drug{color:var(--accent);border-color:var(--accent);background:rgba(110,168,254,.10)}
+  .annot .a.immune{color:var(--down);border-color:var(--down);background:rgba(56,194,201,.08)}
+  .annot .a.warn{color:var(--warn);border-color:var(--warn);background:rgba(240,162,75,.10)}
+  .annot .a.disease{color:var(--self);border-color:var(--self);background:rgba(255,94,168,.08)}
+  .annot .none{font-size:11px;color:var(--faint);font-family:var(--mono)}
+  .ctl{margin-bottom:16px}
+  .ctl label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);
+             font-family:var(--mono);margin-bottom:5px}
+  .ctl label b{color:var(--ink)}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .checks{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-bottom:14px}
+  .checks label{display:flex;gap:6px;align-items:center;cursor:pointer}
+  .hint{font-size:11.5px;color:var(--faint);margin:-8px 0 14px;line-height:1.45}
+  .est{background:var(--panel2);border:1px solid var(--soft);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+  .est div{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12.5px;padding:2px 0}
+  .est div b{color:var(--ink)} .est div span{color:var(--muted)}
+  .est .big b{color:var(--accent);font-size:15px}
+  button.go{width:100%;padding:11px;border-radius:10px;border:1px solid var(--accent);cursor:pointer;
+      background:rgba(110,168,254,.14);color:var(--ink);font-family:var(--mono);font-size:13px;font-weight:600}
+  button.go:hover{background:rgba(110,168,254,.24)} button.go:disabled{opacity:.5;cursor:default}
+  .prog{height:7px;background:var(--panel2);border-radius:20px;margin-top:12px;overflow:hidden;display:none}
+  .prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+  .status{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:8px;min-height:16px}
+  .files{margin-top:10px;font-family:var(--mono);font-size:12px}
+  .files div{display:flex;justify-content:space-between;padding:2px 0;color:var(--muted)}
+  .files div b{color:var(--ink)}
+</style>
+</head>
+<body>
+  <div class="top">
+    <h1>perturb-screener <span>· extract</span></h1>
+    <div class="sumline" id="sum">loading dataset…</div>
+  </div>
+
+  <div class="grid">
+    <!-- PREVIEW -->
+    <div class="card">
+      <h2>Preview a knockdown</h2>
+      <div class="body">
+        <div class="examples" id="examples"></div>
+        <div class="row">
+          <input type="text" id="search" placeholder="type a gene, e.g. RASGRP1" list="genelist" autocomplete="off">
+          <datalist id="genelist"></datalist>
+          <select id="cond">
+            <option value="Rest">resting</option>
+            <option value="Stim8hr">8h stim</option>
+            <option value="Stim48hr" selected>48h stim</option>
+          </select>
+        </div>
+        <div class="canvas-holder">
+          <canvas id="v"></canvas>
+          <div class="tip" id="tip"></div>
+        </div>
+        <div class="readout" id="readout"></div>
+        <div class="annot" id="annot"></div>
+      </div>
+    </div>
+
+    <!-- EXPORT -->
+    <div class="card">
+      <h2>Export a smaller dataset</h2>
+      <div class="body">
+        <div class="ctl">
+          <label>Significance cutoff (adjusted p) <b id="sigv">0.05</b></label>
+          <input type="range" id="sig" min="0" max="4" step="1" value="2">
+        </div>
+        <div class="hint">A gene counts as a hit of a knockdown below this p-value. 0.05 is standard.</div>
+
+        <div class="ctl">
+          <label>Minimum effect size (|log₂ fold-change|) <b id="lfcv">0.0</b></label>
+          <input type="range" id="lfc" min="0" max="10" step="1" value="0">
+        </div>
+        <div class="hint">0 keeps every significant hit. Raise it to keep only bigger changes.</div>
+
+        <div class="ctl">
+          <label>Background points per knockdown <b id="bgv">300</b></label>
+          <input type="range" id="bg" min="0" max="600" step="50" value="300">
+        </div>
+        <div class="hint">Sampled non-significant genes, so the volcano tool can draw the grey cloud.</div>
+
+        <div class="checks">
+          <label><input type="checkbox" id="inclbg" checked> include background cloud</label>
+          <label><input type="checkbox" id="emitjson"> emit per-knockdown JSON</label>
+        </div>
+
+        <div class="est" id="est">estimating…</div>
+
+        <div class="row">
+          <input type="text" id="label" placeholder="run label, e.g. baseline" value="baseline">
+        </div>
+        <div class="hint">Each run is saved to its own timestamped folder with a SUMMARY.txt — variations never overwrite.</div>
+
+        <button class="go" id="go">Run export</button>
+        <div class="prog" id="prog"><i></i></div>
+        <div class="status" id="status"></div>
+        <div class="files" id="files"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const $=s=>document.querySelector(s);
+const SIGV=[0.001,0.01,0.05,0.1,0.25];
+let curTarget="RASA2";
+
+async function j(u,o){const r=await fetch(u,o);return r.json();}
+
+// ---- init ----
+(async()=>{
+  const s=await j('/api/summary');
+  $('#sum').innerHTML=`<span><b>${s.n_perturbations.toLocaleString()}</b> knockdowns</span>
+    <span><b>${s.n_targets.toLocaleString()}</b> target genes</span>
+    <span><b>${s.n_measured_genes.toLocaleString()}</b> readout genes</span>
+    <span><b>${s.n_donors}</b> donors · 3 conditions</span>
+    <span>source <b>${s.file_size_gb} GB</b> · median <b>${s.median_de_genes}</b> genes move</span>`;
+  const ex=["RASA2","IL2RA","RASGRP1","CTLA4","TNFAIP3"];
+  $('#examples').innerHTML=ex.map(g=>`<span class="ex" data-g="${g}">${g}</span>`).join('');
+  $('#examples').addEventListener('click',e=>{const g=e.target.dataset.g;if(g){$('#search').value=g;load(g);}});
+  const t=await j('/api/targets');
+  $('#genelist').innerHTML=t.targets.map(g=>`<option value="${g}">`).join('');
+  load(curTarget); estimate();
+})();
+
+$('#search').addEventListener('change',e=>{const g=e.target.value.trim();if(g)load(g);});
+$('#cond').addEventListener('change',()=>load(curTarget));
+['sig','lfc','bg','inclbg','emitjson'].forEach(id=>$('#'+id).addEventListener('input',onCtl));
+
+function onCtl(){
+  $('#sigv').textContent=SIGV[+$('#sig').value];
+  $('#lfcv').textContent=(+$('#lfc').value/10).toFixed(1);
+  $('#bgv').textContent=$('#bg').value;
+  clearTimeout(window._e);window._e=setTimeout(estimate,200);
+  load(curTarget);
+}
+function thresholds(){
+  return {sig_adj_p:SIGV[+$('#sig').value], min_abs_lfc:+$('#lfc').value/10,
+    bg_sample:+$('#bg').value, include_background:$('#inclbg').checked, emit_json:$('#emitjson').checked};
+}
+
+async function estimate(){
+  const t=thresholds();
+  const e=await j(`/api/estimate?sig=${t.sig_adj_p}&min_lfc=${t.min_abs_lfc}&bg=${t.bg_sample}&include_bg=${t.include_background}`);
+  $('#est').innerHTML=`
+    <div><span>knockdowns kept</span><b>${e.n_perturbations.toLocaleString()}</b></div>
+    <div><span>significant hits (${e.hit_estimate_note})</span><b>≈ ${e.est_significant_hits.toLocaleString()}</b></div>
+    <div><span>knockdowns that worked</span><b>${(e.knockdowns_that_worked||0).toLocaleString()}</b></div>
+    <div class="big"><span>estimated output</span><b>≈ ${e.est_output_mb} MB</b></div>`;
+}
+
+// ---- preview / volcano ----
+let PT=[],XMIN=-3,XMAX=3,YMAX=12;
+async function load(g){
+  curTarget=g;
+  document.querySelectorAll('.ex').forEach(x=>x.classList.toggle('on',x.dataset.g===g));
+  const t=thresholds();
+  const d=await j(`/api/preview?target=${encodeURIComponent(g)}&condition=${$('#cond').value}&sig=${t.sig_adj_p}&min_lfc=${t.min_abs_lfc}&bg=${t.bg_sample}`);
+  if(d.error){$('#readout').innerHTML=`<span class="pill no">${d.error}</span>`;PT=[];draw();return;}
+  window.D=d;
+  const xs=d.sig.map(p=>p.x).concat(d.bg.map(p=>p[0])).concat(d.self?[d.self.x]:[]);
+  XMIN=Math.min(-1.5,...xs)-.3; XMAX=Math.max(1.5,...xs)+.3;
+  const self=d.self?`<span class="pill ${d.self.x<-0.3?'ok':'no'}">knockdown ${d.self.x} ${d.self.x<-0.3?'✓ worked':'weak'}</span>`:'';
+  $('#readout').innerHTML=`<span><b>${d.nSig}</b> genes moved</span>
+    <span>of <b>${d.nTot.toLocaleString()}</b></span> ${self}
+    <span class="pill ${d.nSig>500?'no':'ok'}">${d.nSig>500?'broad — check toxicity':d.nSig<3?'nearly silent':'specific'}</span>`;
+  const chips=d.annot||[];
+  $('#annot').innerHTML = chips.length
+    ? chips.map(c=>`<span class="a ${c.kind}">${c.label}</span>`).join('')
+    : `<span class="none">no curated annotations for ${d.gene}</span>`;
+  draw();
+}
+
+const cv=$('#v'),tip=$('#tip');let rendered=[];
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+function draw(){
+  const holder=cv.parentElement,W=holder.clientWidth,H=Math.max(300,Math.min(440,W*0.62));
+  const dpr=Math.min(devicePixelRatio||1,2);
+  cv.style.height=H+'px';cv.width=W*dpr;cv.height=H*dpr;
+  const ctx=cv.getContext('2d');ctx.save();ctx.scale(dpr,dpr);ctx.clearRect(0,0,W,H);
+  const pad={l:44,r:16,t:16,b:38},pw=W-pad.l-pad.r,ph=H-pad.t-pad.b;
+  const px=x=>pad.l+(Math.max(XMIN,Math.min(XMAX,x))-XMIN)/(XMAX-XMIN)*pw;
+  const py=y=>pad.t+ph-(Math.max(0,Math.min(YMAX,y)))/YMAX*ph;
+  const up=css('--up'),down=css('--down'),self=css('--self'),muted=css('--muted'),faint=css('--faint');
+  // grid + sig line + center
+  ctx.strokeStyle='rgba(138,151,168,.10)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(px(0),pad.t);ctx.lineTo(px(0),pad.t+ph);ctx.stroke();
+  ctx.strokeStyle=muted;ctx.globalAlpha=.4;ctx.setLineDash([5,4]);
+  ctx.beginPath();ctx.moveTo(pad.l,py(1.301));ctx.lineTo(pad.l+pw,py(1.301));ctx.stroke();
+  ctx.setLineDash([]);ctx.globalAlpha=1;
+  ctx.fillStyle=faint;ctx.font='10px var(--mono)';ctx.textAlign='center';
+  ctx.fillText('← repressed    log₂ fold-change    induced →',pad.l+pw/2,pad.t+ph+22);
+  ctx.save();ctx.translate(12,pad.t+ph/2);ctx.rotate(-Math.PI/2);ctx.fillText('confidence  −log₁₀(p) →',0,0);ctx.restore();
+  if(!window.D){ctx.restore();return;}
+  const d=window.D;rendered=[];
+  ctx.fillStyle='rgba(138,151,168,.28)';
+  d.bg.forEach(b=>{ctx.beginPath();ctx.arc(px(b[0]),py(b[1]),1.5,0,6.283);ctx.fill();});
+  d.sig.forEach(p=>{const sx=px(p.x),sy=py(p.y);ctx.fillStyle=p.d>0?up:down;
+    ctx.beginPath();ctx.arc(sx,sy,3,0,6.283);ctx.fill();rendered.push({sx,sy,p});});
+  if(d.self){const sx=px(d.self.x),sy=py(Math.min(d.self.y,YMAX));
+    ctx.fillStyle=self;ctx.beginPath();ctx.arc(sx,sy,5,0,6.283);ctx.fill();
+    ctx.strokeStyle=css('--bg');ctx.lineWidth=1.5;ctx.stroke();
+    ctx.fillStyle=self;ctx.font='700 11px var(--sans)';ctx.textAlign='left';
+    ctx.fillText(d.self.y>=YMAX?d.gene+' ↑':d.gene,sx+9,sy);
+    rendered.push({sx,sy,p:{g:d.gene,x:d.self.x,y:d.self.y,self:1}});}
+  // label a few strongest
+  ctx.font='600 10px var(--sans)';
+  d.sig.filter(p=>p.y>=3||Math.abs(p.x)>=1.4).slice(0,14).forEach(p=>{
+    ctx.fillStyle=p.d>0?up:down;ctx.textAlign=p.x>=0?'left':'right';
+    ctx.fillText(p.g,px(p.x)+(p.x>=0?5:-5),py(p.y));});
+  ctx.restore();
+}
+cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  let best=null,bd=64;rendered.forEach(o=>{const dd=(mx-o.sx)**2+(my-o.sy)**2;if(dd<bd){bd=dd;best=o;}});
+  if(best){tip.innerHTML=`<b>${best.p.g}</b> ${best.p.x>0?'+':''}${best.p.x} log₂`;
+    tip.style.left=best.sx+'px';tip.style.top=best.sy+'px';tip.style.opacity=1;}else tip.style.opacity=0;});
+cv.addEventListener('mouseleave',()=>tip.style.opacity=0);
+addEventListener('resize',()=>{clearTimeout(window._r);window._r=setTimeout(draw,120);});
+
+// ---- export ----
+$('#go').addEventListener('click',async()=>{
+  const body={...thresholds(), label:($('#label').value.trim()||'export')};
+  const r=await j('/api/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.error){$('#status').textContent=r.error;return;}
+  $('#go').disabled=true;$('#prog').style.display='block';poll();
+});
+async function poll(){
+  const s=await j('/api/export/status');
+  $('#prog').querySelector('i').style.width=(s.frac*100)+'%';
+  $('#status').textContent=s.error?('error: '+s.error):(s.phase+' — '+Math.round(s.frac*100)+'%');
+  if(s.running){setTimeout(poll,700);return;}
+  $('#go').disabled=false;
+  if(s.manifest){const m=s.manifest,f=m.output_files_mb||{};
+    const folder=(m.run_dir||'').split(/[\\/]/).pop();
+    $('#files').innerHTML=`<div><b>done in ${m.elapsed_sec}s</b><b>${m.output_total_mb} MB total</b></div>`+
+      `<div><span>folder</span><b>out/${folder}</b></div>`+
+      Object.entries(f).map(([k,v])=>`<div><span>${k}</span><b>${v} MB</b></div>`).join('')+
+      `<div><span>significant hits</span><b>${m.counts.significant_hits.toLocaleString()}</b></div>`+
+      `<div><span>+ SUMMARY.txt</span><b>saved</b></div>`;}
+}
+</script>
+</body>
+</html>
